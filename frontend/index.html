@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetScope — Local Network Radar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Tactical Status Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-dot" id="ws-dot" title="WebSocket Status"></span>
+          <span class="brand-name">NETSCOPE</span>
+          <span class="brand-sub">// LAN RADAR</span>
+        </div>
+        <span class="badge mode-badge" id="mode-badge">DETECTING...</span>
+        <span class="badge info-badge hidden" id="ap-iso-badge" title="Only local host and gateway detected on Wi-Fi">
+          AP ISOLATION LIKELY ACTIVE
+        </span>
+      </div>
+
+      <div class="topbar-metrics">
+        <div class="metric">
+          <span class="metric-label">INTERFACE</span>
+          <span class="metric-value mono" id="metric-iface">--</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">GATEWAY</span>
+          <span class="metric-value mono" id="metric-gw">--</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">HOSTS</span>
+          <span class="metric-value mono" id="metric-count">0</span>
+        </div>
+        <button class="defense-pill secure" id="defense-pill" title="View Defense & Alert Log">
+          <span class="defense-indicator"></span>
+          <span id="defense-label">SECURE</span>
+        </button>
+        <button class="btn btn-primary" id="scan-btn">
+          <span class="scan-spinner hidden" id="scan-spinner"></span>
+          <span id="scan-btn-text">SCAN NOW</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Light Mode Info Banner -->
+    <div class="banner banner-light hidden" id="light-mode-banner">
+      <div class="banner-content">
+        <span class="banner-tag">LIGHT MODE</span>
+        <span id="light-mode-reason">Running without Administrator privileges or Npcap. Using async ping sweep + ARP table fallback.</span>
+      </div>
+      <div class="banner-actions">
+        <a class="btn btn-sm btn-ghost" href="https://npcap.com/#download" target="_blank" rel="noopener noreferrer">INSTALL NPCAP</a>
+        <button class="btn btn-sm btn-ghost" id="pro-guide-btn">PRO MODE GUIDE</button>
+        <button class="btn-icon" id="dismiss-light-banner" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+
+    <!-- Critical MITM Alert Banner -->
+    <div class="banner banner-critical hidden" id="mitm-banner">
+      <div class="banner-content">
+        <span class="banner-tag critical">MITM / ARP SPOOFING DETECTED</span>
+        <span id="mitm-banner-msg">Gateway MAC address integrity anomaly detected.</span>
+      </div>
+      <div class="banner-actions">
+        <button class="btn btn-sm btn-danger" id="mitm-ack-btn">ACKNOWLEDGE</button>
+        <button class="btn btn-sm btn-ghost" id="mitm-reset-btn">RESET BASELINE</button>
+      </div>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left Panel (45%): Tactical Radar -->
+      <section class="panel radar-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>TACTICAL RADAR</span>
+            <span class="mono muted" id="radar-subnet">0.0.0.0/24</span>
+          </div>
+          <div class="radar-legend">
+            <span class="legend-item"><i class="dot trusted"></i>Trusted</span>
+            <span class="legend-item"><i class="dot unknown"></i>Unknown</span>
+            <span class="legend-item"><i class="dot alert"></i>Alert</span>
+          </div>
+        </div>
+
+        <div class="radar-stage" id="radar-stage">
+          <canvas id="radar-canvas"></canvas>
+          <div class="radar-tooltip hidden" id="radar-tooltip"></div>
+        </div>
+
+        <div class="radar-footer">
+          <div class="footer-stat">
+            <span class="label">LOCAL IP</span>
+            <span class="mono" id="footer-local-ip">--</span>
+          </div>
+          <div class="footer-stat">
+            <span class="label">GW MAC</span>
+            <span class="mono" id="footer-gw-mac">--</span>
+          </div>
+          <div class="footer-stat">
+            <span class="label">LAST SCAN</span>
+            <span class="mono" id="footer-last-scan">--</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel (55%): Live Device Table -->
+      <section class="panel table-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>DISCOVERED HOSTS</span>
+            <span class="mono muted" id="table-count-label">0 ONLINE</span>
+          </div>
+          <div class="table-controls">
+            <input type="text" id="search-input" class="search-input mono" placeholder="Filter IP, MAC, vendor, hostname..." />
+            <select id="status-filter" class="filter-select mono">
+              <option value="all">ALL</option>
+              <option value="trusted">TRUSTED</option>
+              <option value="unknown">UNKNOWN</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="device-table">
+            <thead>
+              <tr>
+                <th>DEVICE / HOSTNAME</th>
+                <th>IP ADDRESS</th>
+                <th>MAC &amp; VENDOR</th>
+                <th>STATUS</th>
+                <th class="col-actions">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody id="device-tbody">
+              <tr>
+                <td colspan="5" class="empty-row mono">Initializing network radar scan...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-Over Drawer: Port Check & Alerts -->
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="drawer hidden" id="side-drawer">
+    <div class="drawer-header">
+      <div class="drawer-title" id="drawer-title">PORT CHECK</div>
+      <button class="btn-icon" id="drawer-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

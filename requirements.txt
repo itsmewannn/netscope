@@ -1,0 +1,10 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+websockets>=13.0
+scapy>=2.6.0
+psutil>=6.0.0
+pywebview>=5.3.0
+pystray>=0.19.5
+Pillow>=10.4.0
+mac-vendor-lookup>=0.1.12
+zeroconf>=0.136.0
