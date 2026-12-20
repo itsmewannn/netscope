@@ -16,6 +16,8 @@ try:
 except Exception:
     SCAPY_AVAILABLE = False
 
+BLACKHOLE_MAC = "00:de:ad:be:ef:00"
+
 
 class QuarantineManager:
     MAX_TARGETS = 15
@@ -88,10 +90,18 @@ class QuarantineManager:
             own_mac = None
 
         arp_to_target = Ether(dst=target_mac) / ARP(
-            op=2, pdst=target_ip, hwdst=target_mac, psrc=gateway_ip
+            op=2,
+            pdst=target_ip,
+            hwdst=target_mac,
+            psrc=gateway_ip,
+            hwsrc=BLACKHOLE_MAC,
         )
         arp_to_gateway = Ether(dst=gateway_mac) / ARP(
-            op=2, pdst=gateway_ip, hwdst=gateway_mac, psrc=target_ip
+            op=2,
+            pdst=gateway_ip,
+            hwdst=gateway_mac,
+            psrc=target_ip,
+            hwsrc=BLACKHOLE_MAC,
         )
 
         ra_pkt = None
@@ -112,7 +122,7 @@ class QuarantineManager:
             except Exception as e:
                 print(f"[QUARANTINE] Error sending packet to {target_ip}: {e}")
 
-            delay = 2.5 + random.uniform(0.2, 0.6) if mode == "stealth" else 0.5
+            delay = 2.5 + random.uniform(0.2, 0.6) if mode == "stealth" else 0.15
             stop_event.wait(delay)
 
     def stop(self, target_ip: str):
