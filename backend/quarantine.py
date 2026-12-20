@@ -4,12 +4,13 @@ import threading
 try:
     from scapy.all import (
         ARP,
+        Ether,
         IPv6,
         ICMPv6ND_RA,
         ICMPv6NDOptSrcLLAddr,
         conf,
         get_if_hwaddr,
-        send,
+        sendp,
     )
     SCAPY_AVAILABLE = True
 except Exception:
@@ -86,23 +87,28 @@ class QuarantineManager:
         except Exception:
             own_mac = None
 
-        arp_to_target = ARP(op=2, pdst=target_ip, hwdst=target_mac, psrc=gateway_ip)
-        arp_to_gateway = ARP(op=2, pdst=gateway_ip, hwdst=gateway_mac, psrc=target_ip)
+        arp_to_target = Ether(dst=target_mac) / ARP(
+            op=2, pdst=target_ip, hwdst=target_mac, psrc=gateway_ip
+        )
+        arp_to_gateway = Ether(dst=gateway_mac) / ARP(
+            op=2, pdst=gateway_ip, hwdst=gateway_mac, psrc=target_ip
+        )
 
         ra_pkt = None
         if ipv6_ra and own_mac:
             ra_pkt = (
-                IPv6(dst="ff02::1")
+                Ether(dst="33:33:00:00:00:01")
+                / IPv6(dst="ff02::1")
                 / ICMPv6ND_RA(routerlifetime=1800)
                 / ICMPv6NDOptSrcLLAddr(lladdr=own_mac)
             )
 
         while not stop_event.is_set():
             try:
-                send(arp_to_target, iface=iface, verbose=False)
-                send(arp_to_gateway, iface=iface, verbose=False)
+                sendp(arp_to_target, iface=iface, verbose=False)
+                sendp(arp_to_gateway, iface=iface, verbose=False)
                 if ra_pkt is not None:
-                    send(ra_pkt, iface=iface, verbose=False)
+                    sendp(ra_pkt, iface=iface, verbose=False)
             except Exception as e:
                 print(f"[QUARANTINE] Error sending packet to {target_ip}: {e}")
 
@@ -128,31 +134,32 @@ class QuarantineManager:
 
         iface = info["iface"]
         try:
-            restore_target = ARP(
+            restore_target = Ether(dst=info["target_mac"]) / ARP(
                 op=2,
                 pdst=info["target_ip"],
                 hwdst=info["target_mac"],
                 psrc=info["gateway_ip"],
                 hwsrc=info["gateway_mac"],
             )
-            restore_gateway = ARP(
+            restore_gateway = Ether(dst=info["gateway_mac"]) / ARP(
                 op=2,
                 pdst=info["gateway_ip"],
                 hwdst=info["gateway_mac"],
                 psrc=info["target_ip"],
                 hwsrc=info["target_mac"],
             )
-            send(restore_target, count=3, iface=iface, verbose=False)
-            send(restore_gateway, count=3, iface=iface, verbose=False)
+            sendp(restore_target, count=3, iface=iface, verbose=False)
+            sendp(restore_gateway, count=3, iface=iface, verbose=False)
 
             if info.get("ipv6_ra"):
                 own_mac = get_if_hwaddr(iface)
                 clear_ra = (
-                    IPv6(dst="ff02::1")
+                    Ether(dst="33:33:00:00:00:01")
+                    / IPv6(dst="ff02::1")
                     / ICMPv6ND_RA(routerlifetime=0)
                     / ICMPv6NDOptSrcLLAddr(lladdr=own_mac)
                 )
-                send(clear_ra, count=3, iface=iface, verbose=False)
+                sendp(clear_ra, count=3, iface=iface, verbose=False)
         except Exception as e:
             print(f"[QUARANTINE] Error restoring {info['target_ip']}: {e}")
 
